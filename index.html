@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HLD Interview Prep</title>
+<style>
+:root{font-family:system-ui,Arial,sans-serif;color:#18212f;background:#f7f8fa}*{box-sizing:border-box}body{margin:0;padding:22px}main{max-width:1050px;margin:auto}h1{font-size:24px;margin:0 0 5px}.muted,.hint{color:#667085}.summary,.wrap{background:white;border:1px solid #e5e7eb;border-radius:10px}.summary{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:13px;margin:16px 0}.count{font-size:20px;font-weight:700}.bar{height:8px;background:#e9edf3;border-radius:20px;overflow:hidden;flex:1;min-width:100px}.fill{height:100%;background:#15803d;width:0}button{padding:8px 11px;border:1px solid #e5e7eb;border-radius:7px;background:white;cursor:pointer}.wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#f9fafb;font-size:12px;color:#475467;text-transform:uppercase}.category td{background:#f1f5f9;font-weight:700}.status{width:55px;text-align:center}.question{min-width:220px}.source{min-width:210px}.notes{min-width:270px}input[type=url],textarea{width:100%;padding:7px;border:1px solid #d0d5dd;border-radius:6px;font:inherit}textarea{min-height:40px;resize:vertical}input[type=checkbox]{width:17px;height:17px;accent-color:#15803d}.done .qtext{text-decoration:line-through;color:#98a2b3}.hint{font-size:12px}@media(max-width:600px){body{padding:12px}}
+</style></head><body><main>
+<h1>HLD Interview Prep</h1><p class="muted">25 core problems. Add a learning source and concise notes. Changes save automatically in this browser.</p>
+<section class="summary"><div><div class="count"><span id="completed">0</span> / <span id="total">25</span></div><div class="hint">completed</div></div><div class="bar"><div class="fill" id="progress"></div></div><button id="export">Export backup</button><button id="reset">Reset progress</button><span id="syncStatus" class="hint" role="status">Connecting to shared notes…</span></section>
+<div class="wrap"><table><thead><tr><th>Done</th><th>Question</th><th>Source link</th><th>Notes</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="hint">Try each design yourself before watching a walkthrough. Links and notes are shared with your collaborator. Checkmarks remain private to this browser. Export a backup periodically.</p>
+</main><script>
+const groups=[
+["Core building blocks",["URL Shortener","Rate Limiter","Distributed Cache","Unique ID Generator","Web Crawler"]],
+["User-facing products",["WhatsApp / Real-time Chat","Twitter / Instagram News Feed","YouTube / Video Streaming","Uber / Ride Hailing","Food Delivery Platform"]],
+["Commerce and transactions",["E-commerce Order & Inventory System","Ticket Booking System","Payment System / Digital Wallet"]],
+["Storage and collaboration",["Google Drive / Dropbox","Google Docs / Collaborative Editing"]],
+["Distributed infrastructure",["Message Queue (Kafka-style)","Distributed Task Scheduler","API Gateway","Logging and Monitoring System","Search Autocomplete"]],
+["Advanced design",["Distributed Database","Recommendation System","Live Streaming Platform","Google Maps / Location Search","Notification System"]]
+];
+const API_URL="https://script.google.com/macros/s/AKfycbyciDaDIBbWRDs7mG0uzd0ku9UCmtq5bOslhIxg1yqh6gyZuS86LYqclloKVKXJhSltEg/exec";
+const KEY="hld-core-25-progress-v1";
+let progress={};try{progress=JSON.parse(localStorage.getItem(KEY)||"{}")}catch{}
+let shared={};let sharedReady=false;let saveTimer=null;
+const tbody=document.getElementById("rows");
+const statusEl=document.getElementById("syncStatus");
+
+function setStatus(message){statusEl.textContent=message}
+function saveProgress(id,done){
+  progress[id]={...(progress[id]||{}),done};
+  try{localStorage.setItem(KEY,JSON.stringify(progress))}catch{}
+  refresh();
+}
+function queueSharedSave(id,key,value){
+  shared[id]={...(shared[id]||{}),[key]:value};
+  if(!sharedReady){setStatus("Waiting for shared data to load…");return}
+  setStatus("Saving shared changes…");
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(pushSharedData,700);
+}
+function pushSharedData(){
+  fetch(API_URL,{
+    method:"POST",
+    mode:"no-cors",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(shared)
+  }).then(()=>setStatus("Shared changes sent"))
+   .catch(()=>setStatus("Could not save. Check deployment access and connection."));
+}
+function loadSharedData(){
+  const callback="hldTrackerCallback";
+  window[callback]=(data)=>{
+    try{
+      shared=(data && typeof data==="object")?data:{};
+      sharedReady=true;
+      // One-time migration of any older locally stored links/notes, only when the shared sheet is empty.
+      const hasCloudData=Object.keys(shared).some(id=>shared[id] && (shared[id].source || shared[id].notes));
+      if(!hasCloudData){
+        let legacy={};
+        try{legacy=JSON.parse(localStorage.getItem("hld-core-25-v1")||"{}")}catch{}
+        const migrated={};
+        Object.keys(legacy).forEach(id=>{
+          const v=legacy[id]||{};
+          if(v.source || v.notes) migrated[id]={source:v.source||"",notes:v.notes||""};
+        });
+        if(Object.keys(migrated).length){shared=migrated;pushSharedData();}
+      }
+      renderSharedFields();
+      setStatus("Shared links and notes connected");
+      delete window[callback];
+      script.remove();
+    }catch(err){setStatus("Could not read shared data")}
+  };
+  const script=document.createElement("script");
+  script.src=API_URL+"?callback="+callback+"&_="+Date.now();
+  script.onerror=()=>{setStatus("Could not connect to shared data. Check Apps Script deployment.");script.remove();delete window[callback]};
+  document.head.appendChild(script);
+}
+function renderSharedFields(){
+  document.querySelectorAll("[data-shared-id]").forEach(el=>{
+    const id=el.dataset.sharedId,key=el.dataset.sharedKey;
+    el.value=(shared[id]&&shared[id][key])||"";
+  });
+}
+groups.forEach(([group,qs],gi)=>{
+  const h=document.createElement("tr"),c=document.createElement("td");
+  h.className="category";c.colSpan=4;c.textContent=group;h.append(c);tbody.append(h);
+  qs.forEach((q,qi)=>{
+    const id=gi+"-"+qi,v=progress[id]||{},tr=document.createElement("tr");
+    if(v.done)tr.classList.add("done");
+    const status=document.createElement("td"),cb=document.createElement("input");
+    cb.type="checkbox";cb.checked=!!v.done;
+    cb.addEventListener("change",()=>{saveProgress(id,cb.checked);tr.classList.toggle("done",cb.checked)});
+    status.append(cb);
+    const question=document.createElement("td"),span=document.createElement("span");
+    question.className="question";span.className="qtext";span.textContent=q;question.append(span);
+    const sc=document.createElement("td"),src=document.createElement("input");
+    src.type="url";src.placeholder="Paste video/article URL";src.dataset.sharedId=id;src.dataset.sharedKey="source";
+    src.addEventListener("input",()=>queueSharedSave(id,"source",src.value));sc.append(src);
+    const nc=document.createElement("td"),note=document.createElement("textarea");
+    note.placeholder="Architecture, trade-offs, bottlenecks…";note.dataset.sharedId=id;note.dataset.sharedKey="notes";
+    note.addEventListener("input",()=>queueSharedSave(id,"notes",note.value));nc.append(note);
+    tr.append(status,question,sc,nc);tbody.append(tr);
+  });
+});
+function refresh(){
+  let total=0,done=0;
+  groups.forEach((g,gi)=>g[1].forEach((q,qi)=>{total++;if(progress[gi+"-"+qi]?.done)done++}));
+  document.getElementById("completed").textContent=done;
+  document.getElementById("total").textContent=total;
+  document.getElementById("progress").style.width=(done/total*100)+"%";
+}
+document.getElementById("export").onclick=()=>{
+  const backup={exportedAt:new Date().toISOString(),localProgress:progress,sharedData:shared};
+  const b=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+  const u=URL.createObjectURL(b),a=document.createElement("a");
+  a.href=u;a.download="hld-prep-backup.json";a.click();URL.revokeObjectURL(u);
+};
+document.getElementById("reset").onclick=()=>{
+  if(confirm("Clear your local checkmarks only? Shared links and notes will not be deleted.")){
+    progress={};try{localStorage.removeItem(KEY)}catch{}location.reload();
+  }
+};
+refresh();
+loadSharedData();
+</script></body></html>
